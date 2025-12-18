@@ -1,0 +1,282 @@
+{
+  "name": "Market Analysis Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "market-analysis",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "15c1a019-b627-4beb-842b-75589fe643c2",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "market-analysis-webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extraire la localisation de la requête\nconst location = $input.item.json.body.location || 'Unknown';\nconst timestamp = $input.item.json.body.timestamp || new Date().toISOString();\n\n// Simuler des données de marché (à remplacer par de vraies APIs)\n// Dans un cas réel, vous appelleriez des APIs comme Zillow, Redfin, etc.\n\nconst locations = {\n  'san francisco': {\n    medianPrice: '$1.2M',\n    priceChange: 5.2,\n    daysOnMarket: 18,\n    marketChange: -3.2,\n    inventoryLevel: 65\n  },\n  'new york': {\n    medianPrice: '$950K',\n    priceChange: 3.8,\n    daysOnMarket: 25,\n    marketChange: -2.1,\n    inventoryLevel: 72\n  },\n  'miami': {\n    medianPrice: '$580K',\n    priceChange: 8.5,\n    daysOnMarket: 14,\n    marketChange: -5.3,\n    inventoryLevel: 45\n  },\n  'austin': {\n    medianPrice: '$485K',\n    priceChange: 6.2,\n    daysOnMarket: 21,\n    marketChange: -1.8,\n    inventoryLevel: 58\n  },\n  'seattle': {\n    medianPrice: '$820K',\n    priceChange: 4.1,\n    daysOnMarket: 19,\n    marketChange: -2.9,\n    inventoryLevel: 61\n  }\n};\n\n// Normaliser la localisation\nconst normalizedLocation = location.toLowerCase().trim();\nlet marketData = null;\n\n// Chercher la localisation dans notre base de données simulée\nfor (const [key, value] of Object.entries(locations)) {\n  if (normalizedLocation.includes(key)) {\n    marketData = value;\n    break;\n  }\n}\n\n// Si la localisation n'est pas trouvée, utiliser des valeurs par défaut\nif (!marketData) {\n  marketData = {\n    medianPrice: '$450K',\n    priceChange: 2.5,\n    daysOnMarket: 30,\n    marketChange: -1.5,\n    inventoryLevel: 50\n  };\n}\n\n// Générer des données de tendance (8 mois)\nconst trendData = [];\nfor (let i = 0; i < 8; i++) {\n  trendData.push(Math.floor(Math.random() * 30) + 40);\n}\n\n// Retourner les données structurées\nreturn {\n  json: {\n    location: location,\n    medianPrice: marketData.medianPrice,\n    priceChange: marketData.priceChange,\n    daysOnMarket: marketData.daysOnMarket,\n    marketChange: marketData.marketChange,\n    inventoryLevel: marketData.inventoryLevel,\n    trendData: trendData,\n    timestamp: timestamp,\n    processedAt: new Date().toISOString()\n  }\n};"
+      },
+      "id": "d76e80a7-6805-4220-bfe4-673566e223ca",
+      "name": "Process Market Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "prompt-1",
+              "name": "aiPrompt",
+              "value": "=Analyse le marché immobilier pour {{ $json.location }}. Le prix médian est {{ $json.medianPrice }} avec un changement de {{ $json.priceChange }}%. Les propriétés restent sur le marché pendant {{ $json.daysOnMarket }} jours. Le niveau d'inventaire est de {{ $json.inventoryLevel }}%. \n\nGénère 3 prédictions concises :\n1. Tendance du marché (2-3 phrases)\n2. Meilleur moment pour acheter (2-3 phrases)\n3. Zones à forte demande (2-3 phrases)\n\nRéponds uniquement en JSON avec cette structure exacte :\n{\n  \"marketTrend\": \"...\",\n  \"bestTimeToBuy\": \"...\",\n  \"highDemandAreas\": \"...\"\n}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dda65ce7-04ac-4ade-8a8d-cc75ee0e55c1",
+      "name": "Prepare AI Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [
+        400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "id": "4d7942e5-2031-4577-9c68-f90a6bdf5480",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1008,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.aiPrompt }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Tu es un assistant intelligent expert en finance immobilière, et tu dois traiter des demandes concernant des prêts hypothécaires. Après avoir validé les données fournies par l'utilisateur et déterminé si un taux d'intérêt du marché est disponible ou si un taux manuel sera utilisé, tu dois calculer les paiements hypothécaires mensuels. Ensuite, retourne les données sous ce format JSON :\n\n{\n  location: data.location || location,\n  medianPrice: data.medianPrice || '$0',\n  priceChange: data.priceChange || 0,\n  daysOnMarket: data.daysOnMarket || 0,\n  marketChange: data.marketChange || 0,\n  inventoryLevel: data.inventoryLevel || 0,\n  trendData: data.trendData || [20, 35, 45, 50, 60, 65, 70, 65],\n  predictions: data.predictions || {\n    marketTrend: 'Market data unavailable',\n    bestTimeToBuy: 'Analysis pending',\n    highDemandAreas: 'Data not available'\n  }\n}\n\nAssure-toi que toutes les informations soient correctement capturées et calculées avant de les retourner."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        560,
+        -224
+      ],
+      "id": "9061b5df-ef5c-4629-a7a0-7429f54b527c",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"location\": \"{{$json.location || location}}\",\n  \"medianPrice\": \"{{$json.medianPrice || '$0'}}\",\n  \"priceChange\": \"{{$json.priceChange || 0}}\",\n  \"daysOnMarket\": \"{{$json.daysOnMarket || 0}}\",\n  \"marketChange\": \"{{$json.marketChange || 0}}\",\n  \"inventoryLevel\": \"{{$json.inventoryLevel || 0}}\",\n  \"trendData\": \"{{$json.trendData || [20, 35, 45, 50, 60, 65, 70, 65]}}\",\n  \"predictions\": {\n    \"marketTrend\": \"{{$json.predictions.marketTrend || 'Market data unavailable'}}\",\n    \"bestTimeToBuy\": \"{{$json.predictions.bestTimeToBuy || 'Analysis pending'}}\",\n    \"highDemandAreas\": \"{{$json.predictions.highDemandAreas || 'Data not available'}}\"\n  }\n}",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        688,
+        128
+      ],
+      "id": "af679d37-d84f-4360-b78f-358bc7ee00c8",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatMistralCloud",
+      "typeVersion": 1,
+      "position": [
+        624,
+        336
+      ],
+      "id": "347b9e6f-75d3-4bbf-ab89-72c7a14d042e",
+      "name": "Mistral Cloud Chat Model1",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "ILMjOqqrVUHqmQO3",
+          "name": "Mistral Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Récupérer les données du marché et la réponse de l'IA\nconst marketData = $('Process Market Data').item.json;\nconst aiResponse = $input.item.json.response || $input.item.json.text || '';\n\n// Parser la réponse JSON de l'IA\nlet predictions = {\n  marketTrend: \"Analyse en cours des tendances du marché basée sur les données récentes.\",\n  bestTimeToBuy: \"Les conditions actuelles du marché sont évaluées pour déterminer le moment optimal.\",\n  highDemandAreas: \"Identification des zones à forte demande en cours d'analyse.\"\n};\n\ntry {\n  // Essayer de parser la réponse JSON\n  const jsonMatch = aiResponse.match(/\\{[\\s\\S]*\\}/);\n  if (jsonMatch) {\n    predictions = JSON.parse(jsonMatch[0]);\n  }\n} catch (error) {\n  console.log('Erreur de parsing JSON, utilisation des valeurs par défaut');\n}\n\n// Combiner toutes les données\nreturn {\n  json: {\n    location: marketData.location,\n    medianPrice: marketData.medianPrice,\n    priceChange: marketData.priceChange,\n    daysOnMarket: marketData.daysOnMarket,\n    marketChange: marketData.marketChange,\n    inventoryLevel: marketData.inventoryLevel,\n    trendData: marketData.trendData,\n    predictions: predictions,\n    timestamp: marketData.timestamp,\n    processedAt: marketData.processedAt\n  }\n};"
+      },
+      "id": "c9ef41d7-1566-41eb-b0c5-06c10b74c105",
+      "name": "Merge Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatMistralCloud",
+      "typeVersion": 1,
+      "position": [
+        528,
+        48
+      ],
+      "id": "4820bde8-548f-46d6-b0ea-0f8583aadce1",
+      "name": "Mistral Cloud Chat Model",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "ILMjOqqrVUHqmQO3",
+          "name": "Mistral Cloud account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Process Market Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Market Data": {
+      "main": [
+        [
+          {
+            "node": "Prepare AI Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare AI Prompt": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Merge Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mistral Cloud Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Results": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mistral Cloud Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "124f950f-b323-42c5-b107-18d70131f6a8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0d01e3715f71f390026fa636f0d71797f397555dcbc07a18fb114b3934beb07c"
+  },
+  "id": "TCoJ02DX8htf3xwq",
+  "tags": []
+}

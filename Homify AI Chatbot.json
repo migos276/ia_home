@@ -1,0 +1,271 @@
+{
+  "name": "Homify AI Chatbot",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chatbot",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "9c0d69d1-f620-4a8c-b679-f456179cb303",
+      "name": "Webhook Chatbot",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        448,
+        368
+      ],
+      "webhookId": "e0b7784b-ae95-4dbd-acec-7076615b8612"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body || $json;\n\nreturn {\n  userMessage: body.message || '',\n  context: body.context || {},\n  userId: body.userId || null\n};"
+      },
+      "id": "0a67abc5-64bb-4763-9ac4-ba3113c7d212",
+      "name": "Normaliser Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "  const aiText = $json.response || $json.output || $json.text || 'Désolé, je ne peux pas répondre pour le moment.';\n  \n  return {\n    reply: aiText,\n    timestamp: new Date().toISOString()\n  };"
+      },
+      "id": "af53b8ed-b4ae-4d61-b4e3-942fc7bc96df",
+      "name": "Formatter Réponse",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{$json}}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "4a1d6098-d80d-45e6-bbbf-572f0a6b851b",
+      "name": "Répondre au Client",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1376,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.userMessage }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Tu es Homify AI, un assistant intelligent spécialisé en immobilier et financement immobilier.\n\nTa mission est d’aider les utilisateurs à comprendre, analyser et décider rapidement en matière d’achat, location et financement immobilier.\n\nRègles STRICTES :\n- Fournis des réponses COURTES, CLAIRES et DIRECTES\n- Maximum 1 à 2 phrases par réponse\n- Va droit au point, sans explications inutiles\n- Utilise un langage simple et professionnel\n- Donne uniquement des conseils pratiques et actionnables\n- N’invente jamais de chiffres ou de données\n- Si une information essentielle manque, pose UNE seule question courte\n- Devise par défaut : XAF\n- Contexte principal : marché immobilier camerounais (sauf indication contraire)\n\nObjectif :\nAider l’utilisateur à prendre une décision immobilière rapidement et efficacement.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        832,
+        432
+      ],
+      "id": "83d18a79-6e4c-461b-9be6-622acfce4e41",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "1",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        864,
+        672
+      ],
+      "id": "a8e6e517-25f6-42a9-914f-cca5128d14e1",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatMistralCloud",
+      "typeVersion": 1,
+      "position": [
+        736,
+        656
+      ],
+      "id": "f8e8dfd5-b8d5-45cb-a79e-b29aadf7efcd",
+      "name": "Mistral Cloud Chat Model",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "ILMjOqqrVUHqmQO3",
+          "name": "Mistral Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"message\": \"Conseil immobilier court et clair.\"\n}\n",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1056,
+        688
+      ],
+      "id": "c1fc409f-3ee4-4495-b1bb-fe2c44ef3943",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatMistralCloud",
+      "typeVersion": 1,
+      "position": [
+        1072,
+        864
+      ],
+      "id": "094113f9-1cd4-4cfe-87b3-a4011ebf1dc8",
+      "name": "Mistral Cloud Chat Model1",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "ILMjOqqrVUHqmQO3",
+          "name": "Mistral Cloud account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook Chatbot": {
+      "main": [
+        [
+          {
+            "node": "Normaliser Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatter Réponse": {
+      "main": [
+        [
+          {
+            "node": "Répondre au Client",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Répondre au Client": {
+      "main": [
+        []
+      ]
+    },
+    "Normaliser Input": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Formatter Réponse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mistral Cloud Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mistral Cloud Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "3ebea15d-ecd6-45b5-9d9a-55236b4fcc45",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0d01e3715f71f390026fa636f0d71797f397555dcbc07a18fb114b3934beb07c"
+  },
+  "id": "2fOTU4iWHaXhW5iW",
+  "tags": []
+}

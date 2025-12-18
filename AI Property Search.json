@@ -1,0 +1,108 @@
+{
+  "name": "AI Property Search",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "name": "Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        16
+      ],
+      "id": "40cbce50-a4e8-4c4b-9c24-572e47f4dc19"
+    },
+    {
+      "parameters": {
+        "functionCode": "const input = $json;\nconst body = $node[\"Webhook\"].json.body;\n\nconst { minPrice, maxPrice, minBeds, minBaths, userLocation } = body;\n\nfunction distance(a, b) {\n  const dx = a.lat - b.lat;\n  const dy = a.lng - b.lng;\n  return Math.sqrt(dx * dx + dy * dy);\n}\n\nconst results = input.properties\n  .filter(p => p.price >= minPrice && p.price <= maxPrice)\n  .filter(p => p.beds >= minBeds && p.baths >= minBaths)\n  .map(p => {\n    const dist = distance(userLocation, p);\n    const score = Math.max(80, 100 - Math.floor(dist * 300));\n\n    return {\n      ...p,\n      matchScore: score\n    };\n  })\n  .sort((a, b) => b.matchScore - a.matchScore);\n\nreturn [{ properties: results }];"
+      },
+      "name": "Filter + Match AI",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1312,
+        16
+      ],
+      "id": "48b011de-f9dd-4380-8ffe-a2400c783c4e"
+    },
+    {
+      "parameters": {
+        "functionCode": "return [{\n  properties: [\n    {\n      id: 1,\n      images: [\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\",\n        \"https://images.unsplash.com/photo-1572120360610-d971b9b63902\",\n        \"https://images.unsplash.com/photo-1507089947368-19c1da9775ae\"\n      ],\n      price: 625000,\n      beds: 3,\n      baths: 2,\n      sqft: 1850,\n      lat: 3.873,\n      lng: 11.516,\n      location: \"Bastos, Yaoundé\",\n      status: \"Available\",\n      tags: [\"Bonnes écoles\", \"Proche transport\"]\n    },\n    {\n      id: 2,\n      images: [\n        \"https://images.unsplash.com/photo-1572120360610-d971b9b63902\",\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\",\n        \"https://images.unsplash.com/photo-1507089947368-19c1da9775ae\"\n      ],\n      price: 890000,\n      beds: 3,\n      baths: 3,\n      sqft: 1950,\n      lat: 3.862,\n      lng: 11.505,\n      location: \"Essos, Yaoundé\",\n      status: \"Nearby\",\n      tags: [\"Quartier familial\", \"Moderne\"]\n    },\n    {\n      id: 3,\n      images: [\n        \"https://images.unsplash.com/photo-1507089947368-19c1da9775ae\",\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\",\n        \"https://images.unsplash.com/photo-1572120360610-d971b9b63902\"\n      ],\n      price: 480000,\n      beds: 2,\n      baths: 2,\n      sqft: 1450,\n      lat: 3.823,\n      lng: 11.487,\n      location: \"Mvan, Yaoundé\",\n      status: \"Available\",\n      tags: [\"Calme\", \"Sécurisé\"]\n    },\n    {\n      id: 4,\n      images: [\n        \"https://images.unsplash.com/photo-1600585154340-be6161a56a0c\",\n        \"https://images.unsplash.com/photo-1600607687939-ce8a6c25118c\",\n        \"https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3\"\n      ],\n      price: 710000,\n      beds: 4,\n      baths: 3,\n      sqft: 2200,\n      lat: 3.880,\n      lng: 11.520,\n      location: \"Bastos, Yaoundé\",\n      status: \"Available\",\n      tags: [\"Luxueux\", \"Proche commerces\"]\n    },\n    {\n      id: 5,\n      images: [\n        \"https://images.unsplash.com/photo-1580587771525-78b9dba3b914\",\n        \"https://images.unsplash.com/photo-1507089947368-19c1da9775ae\",\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\"\n      ],\n      price: 530000,\n      beds: 3,\n      baths: 2,\n      sqft: 1800,\n      lat: 3.870,\n      lng: 11.510,\n      location: \"Essos, Yaoundé\",\n      status: \"Nearby\",\n      tags: [\"Moderne\", \"Sécurisé\"]\n    },\n    {\n      id: 6,\n      images: [\n        \"https://images.unsplash.com/photo-1507089947368-19c1da9775ae\",\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\",\n        \"https://images.unsplash.com/photo-1572120360610-d971b9b63902\"\n      ],\n      price: 450000,\n      beds: 2,\n      baths: 2,\n      sqft: 1400,\n      lat: 3.820,\n      lng: 11.480,\n      location: \"Mvan, Yaoundé\",\n      status: \"Available\",\n      tags: [\"Calme\", \"Proche écoles\"]\n    },\n    {\n      id: 7,\n      images: [\n        \"https://images.unsplash.com/photo-1580587771525-78b9dba3b914\",\n        \"https://images.unsplash.com/photo-1600585154340-be6161a56a0c\",\n        \"https://images.unsplash.com/photo-1600607687939-ce8a6c25118c\"\n      ],\n      price: 970000,\n      beds: 4,\n      baths: 3,\n      sqft: 2100,\n      lat: 3.875,\n      lng: 11.515,\n      location: \"Bastos, Yaoundé\",\n      status: \"Available\",\n      tags: [\"Proche transport\", \"Sécurisé\"]\n    },\n    {\n      id: 8,\n      images: [\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\",\n        \"https://images.unsplash.com/photo-1572120360610-d971b9b63902\",\n        \"https://images.unsplash.com/photo-1507089947368-19c1da9775ae\"\n      ],\n      price: 600000,\n      beds: 3,\n      baths: 2,\n      sqft: 1900,\n      lat: 3.860,\n      lng: 11.505,\n      location: \"Essos, Yaoundé\",\n      status: \"Nearby\",\n      tags: [\"Familial\", \"Moderne\"]\n    },\n    {\n      id: 9,\n      images: [\n        \"https://images.unsplash.com/photo-1580587771525-78b9dba3b914\",\n        \"https://images.unsplash.com/photo-1600585154340-be6161a56a0c\",\n        \"https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3\"\n      ],\n      price: 480000,\n      beds: 2,\n      baths: 2,\n      sqft: 1450,\n      lat: 3.825,\n      lng: 11.488,\n      location: \"Mvan, Yaoundé\",\n      status: \"Available\",\n      tags: [\"Calme\", \"Sécurisé\"]\n    },\n    {\n      id: 10,\n      images: [\n        \"https://images.unsplash.com/photo-1580587771525-78b9dba3b914\",\n        \"https://images.unsplash.com/photo-1507089947368-19c1da9775ae\",\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\"\n      ],\n      price: 720000,\n      beds: 4,\n      baths: 3,\n      sqft: 2250,\n      lat: 3.878,\n      lng: 11.518,\n      location: \"Bastos, Yaoundé\",\n      status: \"Available\",\n      tags: [\"Luxueux\", \"Proche commerces\"]\n    },\n    {\n      id: 11,\n      images: [\n        \"https://images.unsplash.com/photo-1580587771525-78b9dba3b914\",\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\",\n        \"https://images.unsplash.com/photo-1572120360610-d971b9b63902\"\n      ],\n      price: 540000,\n      beds: 3,\n      baths: 2,\n      sqft: 1850,\n      lat: 3.865,\n      lng: 11.506,\n      location: \"Essos, Yaoundé\",\n      status: \"Nearby\",\n      tags: [\"Moderne\", \"Sécurisé\"]\n    },\n    {\n      id: 12,\n      images: [\n        \"https://images.unsplash.com/photo-1507089947368-19c1da9775ae\",\n        \"https://images.unsplash.com/photo-1580587771525-78b9dba3b914\",\n        \"https://images.unsplash.com/photo-1600585154340-be6161a56a0c\"\n      ],\n      price: 470000,\n      beds: 2,\n      baths: 2,\n      sqft: 1425,\n      lat: 3.822,\n      lng: 11.486,\n      location: \"Mvan, Yaoundé\",\n      status: \"Available\",\n      tags: [\"Calme\", \"Sécurisé\"]\n    },\n    {\n      id: 13,\n      images: [\n        \"https://images.unsplash.com/photo-1580587771525-78b9dba3b914\",\n        \"https://images.unsplash.com/photo-1507089947368-19c1da9775ae\",\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\"\n      ],\n      price: 680000,\n      beds: 4,\n      baths: 3,\n      sqft: 2100,\n      lat: 3.877,\n      lng: 11.517,\n      location: \"Bastos, Yaoundé\",\n      status: \"Available\",\n      tags: [\"Proche transport\", \"Sécurisé\"]\n    },\n    {\n      id: 14,\n      images: [\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\",\n        \"https://images.unsplash.com/photo-1580587771525-78b9dba3b914\",\n        \"https://images.unsplash.com/photo-1600585154340-be6161a56a0c\"\n      ],\n      price: 610000,\n      beds: 3,\n      baths: 2,\n      sqft: 1920,\n      lat: 3.861,\n      lng: 11.504,\n      location: \"Essos, Yaoundé\",\n      status: \"Nearby\",\n      tags: [\"Familial\", \"Moderne\"]\n    },\n    {\n      id: 15,\n      images: [\n        \"https://images.unsplash.com/photo-1580587771525-78b9dba3b914\",\n        \"https://images.unsplash.com/photo-1507089947368-19c1da9775ae\",\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\"\n      ],\n      price: 485000,\n      beds: 2,\n      baths: 2,\n      sqft: 1475,\n      lat: 3.824,\n      lng: 11.489,\n      location: \"Mvan, Yaoundé\",\n      status: \"Available\",\n      tags: [\"Calme\", \"Sécurisé\"]\n    },\n    {\n      id: 16,\n      images: [\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\",\n        \"https://images.unsplash.com/photo-1580587771525-78b9dba3b914\",\n        \"https://images.unsplash.com/photo-1600585154340-be6161a56a0c\"\n      ],\n      price: 705000,\n      beds: 4,\n      baths: 3,\n      sqft: 2200,\n      lat: 3.879,\n      lng: 11.519,\n      location: \"Bastos, Yaoundé\",\n      status: \"Available\",\n      tags: [\"Luxueux\", \"Proche commerces\"]\n    },\n    {\n      id: 17,\n      images: [\n        \"https://images.unsplash.com/photo-1580587771525-78b9dba3b914\",\n        \"https://images.unsplash.com/photo-1507089947368-19c1da9775ae\",\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\"\n      ],\n      price: 550000,\n      beds: 3,\n      baths: 2,\n      sqft: 1850,\n      lat: 3.866,\n      lng: 11.507,\n      location: \"Essos, Yaoundé\",\n      status: \"Nearby\",\n      tags: [\"Moderne\", \"Sécurisé\"]\n    },\n    {\n      id: 18,\n      images: [\n        \"https://images.unsplash.com/photo-1507089947368-19c1da9775ae\",\n        \"https://images.unsplash.com/photo-1580587771525-78b9dba3b914\",\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\"\n      ],\n      price: 475000,\n      beds: 2,\n      baths: 2,\n      sqft: 1450,\n      lat: 3.823,\n      lng: 11.487,\n      location: \"Mvan, Yaoundé\",\n      status: \"Available\",\n      tags: [\"Calme\", \"Sécurisé\"]\n    },\n    {\n      id: 19,\n      images: [\n        \"https://images.unsplash.com/photo-1580587771525-78b9dba3b914\",\n        \"https://images.unsplash.com/photo-1507089947368-19c1da9775ae\",\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\"\n      ],\n      price: 670000,\n      beds: 4,\n      baths: 3,\n      sqft: 2100,\n      lat: 3.876,\n      lng: 11.516,\n      location: \"Bastos, Yaoundé\",\n      status: \"Available\",\n      tags: [\"Proche transport\", \"Sécurisé\"]\n    },\n    {\n      id: 20,\n      images: [\n        \"https://images.unsplash.com/photo-1568605114967-8130f3a36994\",\n        \"https://images.unsplash.com/photo-1580587771525-78b9dba3b914\",\n        \"https://images.unsplash.com/photo-1600585154340-be6161a56a0c\"\n      ],\n      price: 605000,\n      beds: 3,\n      baths: 2,\n      sqft: 1900,\n      lat: 3.862,\n      lng: 11.505,\n      location: \"Essos, Yaoundé\",\n      status: \"Nearby\",\n      tags: [\"Familial\", \"Moderne\"]\n    }\n  ]\n}];\n"
+      },
+      "name": "Mock Property DB",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        16
+      ],
+      "id": "63cef7d4-b2eb-451d-b454-5b4ba3e58b36"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "property-search",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        768,
+        16
+      ],
+      "id": "503fbedf-b7ef-49c4-91ab-a16d19f277b0",
+      "webhookId": "a2d998c8-9278-41e7-b0fc-0f44bba9057e"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Filter + Match AI": {
+      "main": [
+        [
+          {
+            "node": "Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock Property DB": {
+      "main": [
+        [
+          {
+            "node": "Filter + Match AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Mock Property DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "fb0dafa9-7fe0-4ed1-84e0-65847dc5fcf1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0d01e3715f71f390026fa636f0d71797f397555dcbc07a18fb114b3934beb07c"
+  },
+  "id": "AOSKaNUaZEUVIoJY",
+  "tags": []
+}

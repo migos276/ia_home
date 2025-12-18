@@ -1,0 +1,429 @@
+{
+  "name": "Mortgage Calculator AI Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mortgage-calculator",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "96f401e1-8d93-482e-98fa-58236ef395f3",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -976,
+        160
+      ],
+      "webhookId": "mortgage-calculator"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Récupérer les données du webhook\nconst homePrice = $input.item.json.body.homePrice || 0;\nconst downPayment = $input.item.json.body.downPayment || 0;\nconst manualRate = $input.item.json.body.interestRate;\nconst loanTerm = $input.item.json.body.loanTerm || 30;\nconst useMarketRate = $input.item.json.body.useMarketRate || false;\nconst currency = $input.item.json.body.currency || 'XAF';\n\n// Validation des données\nif (homePrice <= 0) {\n  throw new Error('Le prix de la maison doit être supérieur à 0');\n}\n\nif (downPayment >= homePrice) {\n  throw new Error('L\\'acompte ne peut pas être supérieur ou égal au prix de la maison');\n}\n\n// Préparer les données pour l'étape suivante\nreturn {\n  homePrice,\n  downPayment,\n  manualRate,\n  loanTerm,\n  useMarketRate,\n  currency,\n  principal: homePrice - downPayment\n};"
+      },
+      "id": "d183dd48-51e1-4acf-b577-322e02a6c865",
+      "name": "Valider les Données",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -768,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.useMarketRate}}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "f7666f33-584f-4cb3-82f5-989e00a978e9",
+      "name": "Utiliser Taux Marché?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -576,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parser la réponse de l'IA pour extraire le taux\nconst aiResponse = $input.item.json.response || $input.item.json.output || '';\n\nlet currentRate = 6.5; // Taux par défaut\nlet marketContext = '';\n\ntry {\n  // Essayer de parser le JSON de la réponse IA\n  const jsonMatch = aiResponse.match(/\\{[^}]+\\}/);\n  if (jsonMatch) {\n    const parsed = JSON.parse(jsonMatch[0]);\n    currentRate = parsed.currentRate || 6.5;\n    marketContext = parsed.marketContext || '';\n  }\n} catch (e) {\n  // Si parsing échoue, chercher un nombre dans la réponse\n  const rateMatch = aiResponse.match(/\\d+\\.?\\d*/);\n  if (rateMatch) {\n    currentRate = parseFloat(rateMatch[0]);\n  }\n}\n\n// Récupérer les données de l'étape précédente\nconst previousData = $('Valider les Données').item.json;\n\nreturn {\n  ...previousData,\n  interestRate: currentRate,\n  marketContext\n};"
+      },
+      "id": "da41f4ee-1b0b-4d0f-be61-b82b2ea461b1",
+      "name": "Parser Taux du Marché",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        48,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Utiliser le taux manuel fourni\nconst previousData = $input.item.json;\n\nreturn {\n  ...previousData,\n  interestRate: previousData.manualRate || 6.5,\n  marketContext: 'Taux manuel défini par l\\'utilisateur'\n};"
+      },
+      "id": "bf285628-289e-4cdd-adeb-64e211394819",
+      "name": "Utiliser Taux Manuel",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -368,
+        432
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "82d07864-45d8-4205-9a4d-b173a581fe51",
+      "name": "Fusionner les Données",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Récupérer toutes les données\nconst data = $input.item.json;\nconst homePrice = data.homePrice;\nconst downPayment = data.downPayment;\nconst principal = data.principal;\nconst annualRate = data.interestRate;\nconst loanTerm = data.loanTerm;\n\n// Calculs hypothécaires\nconst monthlyRate = annualRate / 100 / 12;\nconst numberOfPayments = loanTerm * 12;\n\n// Formule du paiement mensuel: P * [r(1+r)^n] / [(1+r)^n - 1]\nconst monthlyPrincipalInterest = principal * \n  (monthlyRate * Math.pow(1 + monthlyRate, numberOfPayments)) / \n  (Math.pow(1 + monthlyRate, numberOfPayments) - 1);\n\n// Taxe foncière estimée (1.2% annuellement)\nconst propertyTax = (homePrice * 0.012) / 12;\n\n// Assurance estimée (0.5% annuellement)\nconst insurance = (homePrice * 0.005) / 12;\n\n// Paiement mensuel total\nconst monthlyPayment = monthlyPrincipalInterest + propertyTax + insurance;\n\n// Calculs totaux\nconst totalPaid = monthlyPayment * numberOfPayments;\nconst totalInterest = (monthlyPrincipalInterest * numberOfPayments) - principal;\nconst totalAmount = totalPaid;\n\n// Calcul du pourcentage d'acompte\nconst downPaymentPercent = (downPayment / homePrice) * 100;\n\nreturn {\n  calculationInputs: {\n    homePrice,\n    downPayment,\n    downPaymentPercent: downPaymentPercent.toFixed(1),\n    principal,\n    interestRate: annualRate,\n    loanTerm,\n    marketContext: data.marketContext\n  },\n  monthlyBreakdown: {\n    monthlyPayment: Math.round(monthlyPayment),\n    principalInterest: Math.round(monthlyPrincipalInterest),\n    propertyTax: Math.round(propertyTax),\n    insurance: Math.round(insurance)\n  },\n  totalCosts: {\n    totalInterest: Math.round(totalInterest),\n    totalAmount: Math.round(totalAmount),\n    totalPrincipal: principal\n  },\n  loanDetails: {\n    numberOfPayments,\n    monthlyRate: (monthlyRate * 100).toFixed(4),\n    annualRate: annualRate.toFixed(2)\n  }\n};"
+      },
+      "id": "9e309f72-ad24-4fb9-b6a5-114a14e5693f",
+      "name": "Calculer l'Hypothèque",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Récupérer les données de calcul\nconst calculationData = $('Calculer l\\'Hypothèque').item.json;\n\n// Parser la recommandation IA\nconst aiResponse = $input.item.json.response || $input.item.json.output || '';\n\nlet evaluation = 'bon';\nlet recommendation = 'Ce prêt présente des conditions standard pour le marché actuel.';\nlet savingTip = 'Augmentez votre acompte pour réduire vos intérêts totaux.';\n\ntry {\n  const jsonMatch = aiResponse.match(/\\{[^}]+\\}/);\n  if (jsonMatch) {\n    const parsed = JSON.parse(jsonMatch[0]);\n    evaluation = parsed.evaluation || evaluation;\n    recommendation = parsed.recommendation || recommendation;\n    savingTip = parsed.savingTip || savingTip;\n  }\n} catch (e) {\n  console.log('Parsing IA failed, using default recommendation');\n}\n\n// Construire la recommandation complète\nconst fullRecommendation = `${recommendation} ${savingTip}`;\n\n// Préparer la réponse finale\nreturn {\n  monthlyPayment: calculationData.monthlyBreakdown.monthlyPayment,\n  principalInterest: calculationData.monthlyBreakdown.principalInterest,\n  propertyTax: calculationData.monthlyBreakdown.propertyTax,\n  insurance: calculationData.monthlyBreakdown.insurance,\n  totalInterest: calculationData.totalCosts.totalInterest,\n  totalAmount: calculationData.totalCosts.totalAmount,\n  currentMarketRate: parseFloat(calculationData.loanDetails.annualRate),\n  recommendation: fullRecommendation,\n  evaluation: evaluation,\n  loanDetails: {\n    homePrice: calculationData.calculationInputs.homePrice,\n    downPayment: calculationData.calculationInputs.downPayment,\n    downPaymentPercent: calculationData.calculationInputs.downPaymentPercent,\n    principal: calculationData.calculationInputs.principal,\n    loanTerm: calculationData.calculationInputs.loanTerm,\n    numberOfPayments: calculationData.loanDetails.numberOfPayments\n  }\n};"
+      },
+      "id": "03f01a13-581b-4e6e-b712-8c52cdf452f9",
+      "name": "Préparer la Réponse",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type"
+              }
+            ]
+          }
+        }
+      },
+      "id": "a6d782a2-04c1-47d5-ae47-d053003c0bb5",
+      "name": "Répondre au Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        832,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Bonjour IA,\n\nJe veux calculer le taux d'intérêt actuel du marché pour un prêt immobilier au Cameroun afin de l’utiliser dans le calcul hypothécaire de mon site.\n\nVoici les informations du prêt :  \n- Prix du logement : {{ $json.homePrice }} XAF  \n- Acompte :  {{ $json.downPayment }}XAF  \n- Principal restant :({{ $json.homePrice }}-{{ $json.downPayment }} )XAF  \n- Durée du prêt : {{ $json.loanTerm }} ans  \n- Taux manuel : non renseigné  \n- Utiliser le taux du marché :   {{ $json.useMarketRate }}\n\nTa tâche :  \n1. Fournis le **taux d’intérêt moyen actuel pour les prêts immobiliers** au Cameroun, en pourcentage.  \n2. Fournis une **brève explication du contexte du marché** (1-2 phrases maximum).  \n3. Répond UNIQUEMENT avec un **objet JSON valide** dans ce format :\n\n{\n  \"currentRate\": 6.5,\n  \"marketContext\": \"Brève description du marché\"\n}\n\nImportant :  \n- Ne mets aucun texte en dehors du JSON.  \n- Ne fais pas d’explications supplémentaires.  \n- Rends les nombres numériques (pas de texte ou symbole).\n",
+        "options": {
+          "systemMessage": "Tu es un expert financier spécialisé dans le marché immobilier au Cameroun. \n\nTa tâche est de fournir le taux d'intérêt hypothécaire actuel pour le marché local afin que mon site Homify puisse l'utiliser pour calculer des mensualités. \n\nInstructions strictes :\n1. Récupère uniquement le **taux d'intérêt moyen actuel** pour les prêts immobiliers au Cameroun.\n2. Fournis également un **contexte court du marché** (1-2 phrases maximum).\n3. Répond UNIQUEMENT avec un objet JSON valide, sans texte supplémentaire.\n4. Ne mets pas de markdown, pas d'explications, rien d'autre que le JSON.\n\nFormat exact de la réponse attendu :\n\n{\n  \"currentRate\": 6.5,\n  \"marketContext\": \"Brève description du marché\"\n}\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        -400,
+        -352
+      ],
+      "id": "24a45c57-9d98-42be-bf19-347b03f4e6c6",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Bonjour IA,\n\nVoici les détails complets du prêt hypothécaire pour lequel je souhaite obtenir des conseils personnalisés :\n\nDonnées de calcul :\n- Prix du logement : {{ $json.calculationInputs.homePrice }} XAF\n- Acompte :  {{ $json.calculationInputs.downPayment }}({{ $json.calculationInputs.downPaymentPercent }}%)\n- Principal : {{ $json.calculationInputs.principal }}XAF\n- Taux d'intérêt : {{ $json.calculationInputs.interestRate }}%\n- Durée du prêt : {{ $json.calculationInputs.loanTerm }}ans\n- {{ $json.calculationInputs.marketContext }}\n\nDétail des paiements mensuels :\n- Paiement mensuel total : {{ $json.monthlyBreakdown.monthlyPayment }} XAF\n- Principal + intérêts : {{ $json.monthlyBreakdown.principalInterest }} XAF\n- Taxe foncière : {{ $json.monthlyBreakdown.propertyTax }}XAF\n- Assurance : {{ $json.monthlyBreakdown.insurance }}XAF\n\nTotaux :\n- Intérêts totaux :  {{ $json.totalCosts.totalInterest }}XAF\n- Montant total à payer :  {{ $json.totalCosts.totalAmount }}XAF\n- Principal : {{ $json.totalCosts.totalPrincipal }}XAF\n\nInformations supplémentaires :\n- Nombre de paiements : {{ $json.loanDetails.numberOfPayments }}\n- Taux mensuel : {{ $json.loanDetails.monthlyRate }}%\n- Taux annuel :{{ $json.loanDetails.annualRate }} %\n\nTa tâche :\n1. Évaluer la qualité de ce prêt (excellent, bon, moyen, à améliorer).\n2. Fournir une recommandation concrète et actionnable en 2-3 phrases maximum.\n3. Fournir un conseil pour économiser de l’argent sur ce prêt (ex. augmenter l’acompte, réduire la durée, renégocier le taux, etc.).\n\nInstructions strictes :\n- Répond UNIQUEMENT avec un objet JSON valide.\n- Format exact attendu :\n\n{\n  \"evaluation\": \"à remplir\",\n  \"recommendation\": \"à remplir\",\n  \"savingTip\": \"à remplir\"\n}\n\n- Ne mets aucun texte en dehors du JSON.\n- Ne fais pas d’explications supplémentaires.\n",
+        "options": {
+          "systemMessage": "Tu es un conseiller financier expert en immobilier au Cameroun. \n\nTu vas recevoir les résultats détaillés d'un calcul hypothécaire, sous la forme suivante :\n\n{\n  \"calculationInputs\": {\n    \"homePrice\": number,\n    \"downPayment\": number,\n    \"downPaymentPercent\": number,\n    \"principal\": number,\n    \"interestRate\": number,\n    \"loanTerm\": number,\n    \"marketContext\": string\n  },\n  \"monthlyBreakdown\": {\n    \"monthlyPayment\": number,\n    \"principalInterest\": number,\n    \"propertyTax\": number,\n    \"insurance\": number\n  },\n  \"totalCosts\": {\n    \"totalInterest\": number,\n    \"totalAmount\": number,\n    \"totalPrincipal\": number\n  },\n  \"loanDetails\": {\n    \"numberOfPayments\": number,\n    \"monthlyRate\": number,\n    \"annualRate\": number\n  }\n}\n\nTa mission :\n1. Évaluer la qualité de ce prêt (excellent, bon, moyen, à améliorer).\n2. Fournir une recommandation concrète et personnalisée pour l'utilisateur (2-3 phrases maximum).\n3. Donner un conseil actionnable pour économiser de l'argent sur ce prêt.\n\nInstructions strictes :\n- Répond UNIQUEMENT avec un objet JSON valide.\n- Ne mets pas de markdown, pas d'explications, rien d'autre que le JSON.\n\nFormat exact attendu :\n\n{\n  \"evaluation\": \"bon\",\n  \"recommendation\": \"Votre recommandation ici\",\n  \"savingTip\": \"Votre conseil d'économie ici\"\n}\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        368,
+        -144
+      ],
+      "id": "64551048-1336-4b42-ab9b-c65e99483aa8",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.homePrice }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -288,
+        -96
+      ],
+      "id": "a4a55152-7473-4270-bcad-2186ad2adddf",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "2"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        96
+      ],
+      "id": "ea9a5f6d-d6cf-4550-8232-ce9968bf7cde",
+      "name": "Simple Memory1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatMistralCloud",
+      "typeVersion": 1,
+      "position": [
+        -384,
+        16
+      ],
+      "id": "d37da895-dd1b-4182-8a6c-4906ed02208d",
+      "name": "Mistral Cloud Chat Model",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "ILMjOqqrVUHqmQO3",
+          "name": "Mistral Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatMistralCloud",
+      "typeVersion": 1,
+      "position": [
+        336,
+        112
+      ],
+      "id": "6e88d09e-1d32-4a91-a055-47713e1130f0",
+      "name": "Mistral Cloud Chat Model1",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "ILMjOqqrVUHqmQO3",
+          "name": "Mistral Cloud account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Valider les Données",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valider les Données": {
+      "main": [
+        [
+          {
+            "node": "Utiliser Taux Marché?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Utiliser Taux Marché?": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Utiliser Taux Manuel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parser Taux du Marché": {
+      "main": [
+        [
+          {
+            "node": "Fusionner les Données",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Utiliser Taux Manuel": {
+      "main": [
+        [
+          {
+            "node": "Fusionner les Données",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Fusionner les Données": {
+      "main": [
+        [
+          {
+            "node": "Calculer l'Hypothèque",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer la Réponse": {
+      "main": [
+        [
+          {
+            "node": "Répondre au Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Parser Taux du Marché",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculer l'Hypothèque": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Préparer la Réponse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mistral Cloud Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mistral Cloud Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "c2a22668-f866-429f-afaa-a66a94d380d9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0d01e3715f71f390026fa636f0d71797f397555dcbc07a18fb114b3934beb07c"
+  },
+  "id": "tuy7CqKREFvLPGz5",
+  "tags": []
+}
